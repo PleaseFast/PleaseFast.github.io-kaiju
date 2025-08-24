@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>КБЖУ Трекер</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: auto; padding: 20px; }
+    input { margin: 5px; padding: 5px; }
+    button { margin: 5px; padding: 6px 10px; }
+    .meal { border-bottom: 1px solid #ccc; padding: 8px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+    .meal-info { flex: 1; }
+    .meal-desc { color: rgba(0,0,0,0.6); margin-bottom: 4px; }
+    .meal-macros { font-size: 0.9em; }
+    .summary { margin-top: 15px; font-weight: bold; }
+
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0; text-align: center; }
+    .calendar .day { padding: 6px; border-radius: 6px; font-size: 0.8em; cursor: pointer; position: relative; }
+    .ok { background-color: #c8f7c5; }
+    .warn { background-color: #f7d1a3; }
+    .nutri { background-color: #c5d8f7; }
+    .inactive { background-color: #eee; color: #aaa; }
+    .day .summary-text { font-size: 0.7em; color: #333; margin-top: 2px; line-height: 1.2em; }
+    .today { border: 3px solid black; }
+    .selected { outline: 3px solid #333; outline-offset: -3px; }
+
+    .week-nav { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h2>КБЖУ Трекер</h2>
+
+  <label>Выбери день: <input type="date" id="datePicker"></label>
+
+  <div class="week-nav">
+    <button onclick="changeWeek(-1)">⟵ Предыдущая</button>
+    <div id="weekLabel"></div>
+    <div>
+      <button onclick="goToCurrentWeek()">Сегодня</button>
+      <button onclick="changeWeek(1)">Следующая ⟶</button>
+    </div>
+  </div>
+
+  <div id="calendar" class="calendar"></div>
+
+  <h3>Добавить приём пищи</h3>
+  <input type="number" id="protein" placeholder="Белки (г)" style="width:80px;">
+  <input type="number" id="fat" placeholder="Жиры (г)" style="width:80px;">
+  <input type="number" id="carbs" placeholder="Углеводы (г)" style="width:100px;">
+  <input type="text" id="description" placeholder="Описание" style="width:150px;">
+  <button onclick="addMeal()">Добавить</button>
+
+  <h3>Приёмы пищи</h3>
+  <div id="meals"></div>
+
+  <div class="summary">
+    Итого за день: <br>
+    Белки: <span id="sumProtein">0</span> г | 
+    Жиры: <span id="sumFat">0</span> г | 
+    Углеводы: <span id="sumCarbs">0</span> г | 
+    Калории: <span id="sumCalories">0</span> ккал
+  </div>
+
+<script>
+  const datePicker = document.getElementById('datePicker');
+  datePicker.valueAsDate = new Date();
+  const calendarDiv = document.getElementById('calendar');
+  const weekLabel = document.getElementById('weekLabel');
+
+  let weekOffset = 0; // 0 = текущая неделя, -1 = предыдущая, +1 = следующая
+  let selectedDay = datePicker.value;
+
+  const target = {cal: 2799, protein: 145, fat: 65, carbs: 408};
+  const ranges = {
+    cal: [2600, 2900],
+    protein: [target.protein*0.85, target.protein*1.15],
+    fat: [target.fat*0.85, target.fat*1.15],
+    carbs: [target.carbs*0.85, target.carbs*1.15]
+  };
+
+  function getDayKey(date) {
+    if (!date) date = datePicker.value;
+    return date || new Date().toISOString().split('T')[0];
+  }
+
+  function loadMeals() {
+    const key = getDayKey();
+    selectedDay = key;
+    const data = JSON.parse(localStorage.getItem(key)) || [];
+    renderMeals(data);
+    renderCalendar();
+  }
+
+  function saveMeals(data) {
+    const key = getDayKey();
+    localStorage.setItem(key, JSON.stringify(data));
+    renderCalendar();
+  }
+
+  function addMeal() {
+    const protein = +document.getElementById('protein').value || 0;
+    const fat = +document.getElementById('fat').value || 0;
+    const carbs = +document.getElementById('carbs').value || 0;
+    const description = document.getElementById('description').value.trim() || '';
+    const calories = protein*4 + fat*9 + carbs*4;
+
+    const key = getDayKey();
+    const data = JSON.parse(localStorage.getItem(key)) || [];
+    data.push({protein, fat, carbs, calories, description});
+    saveMeals(data);
+    renderMeals(data);
+
+    clearInputs();
+  }
+
+  function startEditMeal(index) {
+    const key = getDayKey();
+    const data = JSON.parse(localStorage.getItem(key)) || [];
+    const meal = data[index];
+
+    document.getElementById('protein').value = meal.protein;
+    document.getElementById('fat').value = meal.fat;
+    document.getElementById('carbs').value = meal.carbs;
+    document.getElementById('description').value = meal.description;
+
+    const addBtn = document.querySelector('button[onclick="addMeal()"]');
+    addBtn.textContent = "Сохранить";
+    addBtn.onclick = function() { saveEditMeal(index); };
+  }
+
+  function saveEditMeal(index) {
+    const protein = +document.getElementById('protein').value || 0;
+    const fat = +document.getElementById('fat').value || 0;
+    const carbs = +document.getElementById('carbs').value || 0;
+    const description = document.getElementById('description').value.trim() || '';
+    const calories = protein*4 + fat*9 + carbs*4;
+
+    const key = getDayKey();
+    const data = JSON.parse(localStorage.getItem(key)) || [];
+    data[index] = {protein, fat, carbs, calories, description};
+    saveMeals(data);
+    renderMeals(data);
+
+    clearInputs();
+
+    const addBtn = document.querySelector('button[onclick]');
+    addBtn.textContent = "Добавить";
+    addBtn.onclick = addMeal;
+  }
+
+  function deleteMeal(index) {
+    const key = getDayKey();
+    let data = JSON.parse(localStorage.getItem(key)) || [];
+    data.splice(index, 1);
+    saveMeals(data);
+    renderMeals(data);
+  }
+
+  function clearInputs() {
+    document.getElementById('protein').value = '';
+    document.getElementById('fat').value = '';
+    document.getElementById('carbs').value = '';
+    document.getElementById('description').value = '';
+  }
+
+  function renderMeals(data) {
+    const mealsDiv = document.getElementById('meals');
+    mealsDiv.innerHTML = '';
+    let sumProtein = 0, sumFat = 0, sumCarbs = 0, sumCalories = 0;
+
+    data.forEach((meal, i) => {
+      sumProtein += meal.protein;
+      sumFat += meal.fat;
+      sumCarbs += meal.carbs;
+      sumCalories += meal.calories;
+
+      const div = document.createElement('div');
+      div.className = 'meal';
+
+      const info = document.createElement('div');
+      info.className = 'meal-info';
+
+      if (meal.description) {
+        const desc = document.createElement('div');
+        desc.className = 'meal-desc';
+        desc.textContent = meal.description;
+        info.appendChild(desc);
+      }
+
+      const macros = document.createElement('div');
+      macros.className = 'meal-macros';
+      macros.textContent = `Белки: ${meal.protein}г, Жиры: ${meal.fat}г, Углеводы: ${meal.carbs}г → ${meal.calories} ккал`;
+      info.appendChild(macros);
+
+      const editBtn = document.createElement('button');
+      editBtn.textContent = '✏️';
+      editBtn.onclick = () => startEditMeal(i);
+
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '🗑️';
+      delBtn.onclick = () => deleteMeal(i);
+
+      div.appendChild(info);
+      div.appendChild(editBtn);
+      div.appendChild(delBtn);
+      mealsDiv.appendChild(div);
+    });
+
+    document.getElementById('sumProtein').innerText = sumProtein;
+    document.getElementById('sumFat').innerText = sumFat;
+    document.getElementById('sumCarbs').innerText = sumCarbs;
+    document.getElementById('sumCalories').innerText = sumCalories;
+  }
+
+  function renderCalendar() {
+    calendarDiv.innerHTML = '';
+    const today = new Date();
+    const todayKey = today.toISOString().split('T')[0];
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - today.getDay() + (weekOffset*7));
+    const weekDates = [];
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(startOfWeek);
+      d.setDate(startOfWeek.getDate() + i);
+      weekDates.push(d);
+    }
+
+    const startLabel = weekDates[0].toISOString().split('T')[0];
+    const endLabel = weekDates[6].toISOString().split('T')[0];
+    weekLabel.textContent = `Неделя: ${startLabel} – ${endLabel}`;
+
+    weekDates.forEach(date => {
+      const key = date.toISOString().split('T')[0];
+      const cell = document.createElement('div');
+      cell.className = 'day';
+      cell.innerHTML = `<div>${date.getDate()}</div>`;
+
+      const data = JSON.parse(localStorage.getItem(key)) || [];
+      if (data.length) {
+        let sumProtein=0,sumFat=0,sumCarbs=0,sumCalories=0;
+        data.forEach(m=>{sumProtein+=m.protein;sumFat+=m.fat;sumCarbs+=m.carbs;sumCalories+=m.calories;});
+        if (sumCalories < ranges.cal[0] || sumCalories > ranges.cal[1]) {
+          cell.classList.add('warn');
+        } else {
+          const inProtein = sumProtein>=ranges.protein[0] && sumProtein<=ranges.protein[1];
+          const inFat = sumFat>=ranges.fat[0] && sumFat<=ranges.fat[1];
+          const inCarbs = sumCarbs>=ranges.carbs[0] && sumCarbs<=ranges.carbs[1];
+          if (inProtein && inFat && inCarbs) {
+            cell.classList.add('ok');
+          } else {
+            cell.classList.add('nutri');
+          }
+        }
+        const summary = document.createElement('div');
+        summary.className = 'summary-text';
+        summary.textContent = `${sumCalories}кк | Б:${sumProtein} Ж:${sumFat} У:${sumCarbs}`;
+        cell.appendChild(summary);
+      } else {
+        cell.classList.add('inactive');
+      }
+
+      if (key === todayKey && weekOffset === 0) {
+        cell.classList.add('today');
+      }
+      if (key === selectedDay) {
+        cell.classList.add('selected');
+      }
+
+      cell.onclick = () => {
+        datePicker.value = key;
+        selectedDay = key;
+        loadMeals();
+      };
+
+      calendarDiv.appendChild(cell);
+    });
+  }
+
+  function changeWeek(offset) {
+    weekOffset += offset;
+    renderCalendar();
+  }
+
+  function goToCurrentWeek() {
+    weekOffset = 0;
+    const todayKey = new Date().toISOString().split('T')[0];
+    datePicker.value = todayKey;
+    selectedDay = todayKey;
+    loadMeals();
+  }
+
+  datePicker.addEventListener('change', loadMeals);
+  loadMeals();
+</script>
+</body>
+</html>
