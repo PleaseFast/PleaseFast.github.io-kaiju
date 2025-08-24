@@ -2,17 +2,16 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>КБЖУ Трекер</title>
   <style>
     body { font-family: sans-serif; max-width: 700px; margin: auto; padding: 20px; }
-    input { margin: 5px; padding: 5px; }
-    button { margin: 5px; padding: 6px 10px; }
+    input { margin: 5px; padding: 5px; font-size: 16px; }
+    button { margin: 5px; padding: 6px 10px; font-size: 16px; }
     .meal { border-bottom: 1px solid #ccc; padding: 8px 0; display: flex; justify-content: space-between; align-items: flex-start; }
     .meal-info { flex: 1; }
     .meal-desc { color: rgba(0,0,0,0.6); margin-bottom: 4px; }
     .meal-macros { font-size: 0.9em; }
-    .summary { margin-top: 15px; font-weight: bold; }
 
     .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0; text-align: center; }
     .calendar .day { padding: 6px; border-radius: 6px; font-size: 0.8em; cursor: pointer; position: relative; }
@@ -25,6 +24,22 @@
     .selected { outline: 3px solid #333; outline-offset: -3px; }
 
     .week-nav { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+    .week-nav button { font-size: 20px; padding: 6px 12px; }
+
+    /* Фиксированный блок суммарных КБЖУ */
+    .summary-fixed {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 2px solid #ccc;
+      padding: 10px;
+      font-weight: bold;
+      text-align: center;
+      z-index: 1000;
+    }
+    body { padding-bottom: 70px; } /* чтобы контент не прятался за summary */
   </style>
 </head>
 <body>
@@ -33,11 +48,11 @@
   <label>Выбери день: <input type="date" id="datePicker"></label>
 
   <div class="week-nav">
-    <button onclick="changeWeek(-1)">⟵ Предыдущая</button>
+    <button onclick="changeWeek(-1)">⟵</button>
     <div id="weekLabel"></div>
     <div>
-      <button onclick="goToCurrentWeek()">Сегодня</button>
-      <button onclick="changeWeek(1)">Следующая ⟶</button>
+      <button onclick="goToCurrentWeek()">●</button>
+      <button onclick="changeWeek(1)">⟶</button>
     </div>
   </div>
 
@@ -53,8 +68,8 @@
   <h3>Приёмы пищи</h3>
   <div id="meals"></div>
 
-  <div class="summary">
-    Итого за день: <br>
+  <div class="summary-fixed" id="summary">
+    Итого за день: 
     Белки: <span id="sumProtein">0</span> г | 
     Жиры: <span id="sumFat">0</span> г | 
     Углеводы: <span id="sumCarbs">0</span> г | 
